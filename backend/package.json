@@ -1,0 +1,18 @@
+{
+  "name": "marotech-push-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Отдельный бэкенд marotech: подписки Web Push и рассылка уведомлений о новых сообщениях из MQTT",
+  "main": "server.cjs",
+  "scripts": {
+    "start": "node server.cjs",
+    "generate-keys": "node generate-keys.cjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "mqtt": "^5.10.3",
+    "web-push": "^3.6.7"
+  }
+}
