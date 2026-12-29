@@ -6,6 +6,13 @@
 <title>marotech — мессенджер</title>
 <meta name="description" content="marotech — быстрый мессенджер для общения в общих и личных чатах.">
 <meta name="theme-color" content="#0e1020">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="marotech">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237c5cff'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M16 22.5C16 19.5 18.5 17 21.5 17h21C45.5 17 48 19.5 48 22.5v13c0 3-2.5 5.5-5.5 5.5H32l-9 7v-7h-1.5c-3 0-5.5-2.5-5.5-5.5v-13z' fill='white'/%3E%3Ccircle cx='24' cy='29' r='2.6' fill='%237c5cff'/%3E%3Ccircle cx='32' cy='29' r='2.6' fill='%235b7cff'/%3E%3Ccircle cx='40' cy='29' r='2.6' fill='%2322d3ee'/%3E%3C/svg%3E">
 <style>
   :root {
@@ -424,6 +431,20 @@
     margin-top: 8px; transition: .15s;
   }
   .btn-danger:hover { background: rgba(248,113,113,.16); }
+  .notif-block {
+    margin: 6px 0 12px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: rgba(255,255,255,.035);
+  }
+  .notif-head { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .notif-status { font-size: 13px; color: var(--text); line-height: 1.4; }
+  .notif-status.on { color: #6ee7b7; }
+  .notif-status.off { color: #fcd34d; }
+  .notif-btn { margin-top: 8px; padding: 9px 12px; font-size: 13px; }
+  .notif-hint { font-size: 11.5px; color: #7d84b0; line-height: 1.45; margin-top: 8px; }
+  .notif-hint:empty { display: none; }
 
   .scrim { display: none; }
 
@@ -571,6 +592,13 @@
         <button class="avatar-remove" id="profAvatarClear" type="button" hidden>Убрать фото</button>
         <span class="avatar-hint">JPG/PNG, обрежем в квадрат</span>
       </div>
+    </div>
+    <div class="notif-block">
+      <div class="notif-head">Уведомления о сообщениях</div>
+      <div class="notif-status" id="notifStatus">Проверяем…</div>
+      <button class="btn-ghost notif-btn" id="notifToggle" type="button">Включить уведомления</button>
+      <button class="btn-ghost notif-btn" id="notifTest" type="button" hidden>Проверить уведомление</button>
+      <div class="notif-hint" id="notifHint"></div>
     </div>
     <div class="field-error" id="profError"></div>
     <button class="btn-primary" id="profSave" type="button">Сохранить</button>
@@ -1147,6 +1175,9 @@
     typingStopTimer: null,
     roomsPollTimer: null,
     stickToBottom: true,
+    swReg: null,
+    pushEnabled: false,
+    pushSub: null,
   };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -1197,6 +1228,10 @@
     profSave: $("profSave"),
     profClose: $("profClose"),
     profLogout: $("profLogout"),
+    notifStatus: $("notifStatus"),
+    notifToggle: $("notifToggle"),
+    notifTest: $("notifTest"),
+    notifHint: $("notifHint"),
     newRoomModal: $("newRoomModal"),
     roomNameInput: $("roomNameInput"),
     roomError: $("roomError"),
@@ -1556,6 +1591,7 @@
     els.profNick.value = state.account.nick;
     els.profError.textContent = "";
     paintProfPreview();
+    refreshNotifUI();
     els.profileModal.hidden = false;
     setTimeout(function () { els.profNick.focus(); }, 30);
   }
@@ -1579,6 +1615,7 @@
     applyAccount(account);
     window.MarotechProfiles && window.MarotechProfiles.publish(account.nick, account.avatar);
     if (state.roomId) connectStream();
+    if (state.pushEnabled) syncPushSubscriptionWithBackend();
     toast("Профиль сохранён");
   }
   function logout() {
@@ -1595,6 +1632,231 @@
     updateSendState();
     renderHeader();
     openAuthModal("login");
+  }
+
+  /* ---------- Уведомления: PWA, Web Push через отдельный backend, локальный показ ---------- */
+  var LOCAL_PUSH_BACKEND = "http://localhost:8090";
+  var PROD_PUSH_BACKEND = ""; // публичный HTTPS-адрес backend marotech-push после деплоя
+
+  function pushBackendUrl() {
+    var host = window.location.hostname;
+    if (host === "localhost" || host === "127.0.0.1") return LOCAL_PUSH_BACKEND.replace(/\/$/, "");
+    return PROD_PUSH_BACKEND.replace(/\/$/, "");
+  }
+  function isIOSDevice() {
+    return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  }
+  function isStandaloneMode() {
+    return window.navigator.standalone === true || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+  }
+  function pushApiSupported() {
+    return ("serviceWorker" in navigator) && ("PushManager" in window) && ("Notification" in window) && window.isSecureContext;
+  }
+  function urlBase64ToUint8Array(base64String) {
+    var padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    var base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    var raw = window.atob(base64);
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  function registerServiceWorker() {
+    if (!("serviceWorker" in navigator)) return Promise.resolve(null);
+    if (state.swReg) return Promise.resolve(state.swReg);
+    return navigator.serviceWorker.register("sw.js", { scope: "./" }).then(function (reg) {
+      state.swReg = reg;
+      return reg;
+    }).catch(function () { return null; });
+  }
+  function refreshNotifUI() {
+    if (!els.notifStatus) return;
+    var supported = pushApiSupported();
+    var backend = pushBackendUrl();
+    els.notifStatus.classList.remove("on", "off");
+    els.notifHint.textContent = "";
+    els.notifTest.hidden = true;
+    if (!supported) {
+      els.notifStatus.textContent = "Уведомления недоступны";
+      els.notifStatus.classList.add("off");
+      els.notifToggle.hidden = true;
+      if (!window.isSecureContext) els.notifHint.textContent = "Нужен HTTPS-адрес сайта.";
+      else if (isIOSDevice() && !isStandaloneMode()) els.notifHint.textContent = "На iPhone: откройте сайт в Safari, нажмите «Поделиться» → «На экран “Домой”», затем откройте marotech с иконки и включите уведомления здесь.";
+      else els.notifHint.textContent = "Этот браузер не поддерживает push-уведомления.";
+      return;
+    }
+    els.notifToggle.hidden = false;
+    if (Notification.permission === "denied") {
+      els.notifStatus.textContent = "Уведомления запрещены";
+      els.notifStatus.classList.add("off");
+      els.notifToggle.textContent = "Разрешить в настройках браузера";
+      els.notifHint.textContent = "Разрешите уведомления для этого сайта в настройках браузера и вернитесь сюда.";
+      return;
+    }
+    if (state.pushEnabled) {
+      els.notifStatus.classList.add("on");
+      els.notifToggle.textContent = "Отключить уведомления";
+      els.notifTest.hidden = false;
+      if (state.pushSub && backend && !(isIOSDevice() && !isStandaloneMode())) {
+        els.notifStatus.textContent = "Включены — новые сообщения приходят со звуком";
+        els.notifHint.textContent = isIOSDevice()
+          ? "Звук зависит от режима звонка и «Фокуса». Если приложение закрыто, уведомление приходит через сервер уведомлений."
+          : "Сообщения приходят, даже когда приложение закрыто.";
+      } else {
+        els.notifStatus.textContent = "Включены — пока приложение открыто";
+        if (isIOSDevice() && !isStandaloneMode()) els.notifHint.textContent = "На iPhone уведомления приходят только у приложения, добавленного на экран «Домой» (Safari → Поделиться → «На экран “Домой”»).";
+        else if (!backend) els.notifHint.textContent = "Сервер уведомлений не настроен: сообщения озвучиваются, только пока приложение открыто.";
+        else els.notifHint.textContent = "Push-подписка не создана (браузер не дал доступ к push-сервису) — уведомления работают при открытом приложении.";
+      }
+    } else {
+      els.notifStatus.textContent = "Выключены";
+      els.notifStatus.classList.add("off");
+      els.notifToggle.textContent = "Включить уведомления";
+      if (isIOSDevice() && !isStandaloneMode()) els.notifHint.textContent = "На iPhone сначала добавьте сайт на экран «Домой»: Safari → «Поделиться» → «На экран “Домой”», затем откройте приложение с иконки и включите уведомления.";
+      else if (!backend) els.notifHint.textContent = "Сервер уведомлений не настроен — пока работают только уведомления при открытом приложении.";
+      else els.notifHint.textContent = "Нажмите кнопку и разрешите уведомления — новые сообщения будут приходить со звуком.";
+    }
+  }
+  function describePushError(err) {
+    if (isIOSDevice() && !isStandaloneMode()) {
+      return "На iPhone уведомления работают только у приложения на экране «Домой»: откройте сайт в Safari → «Поделиться» → «На экран “Домой”», затем включите уведомления там.";
+    }
+    if (err && err.name === "NotAllowedError") return "Браузер не разрешил уведомления. Проверьте настройки сайта.";
+    return (err && err.message) || "Не удалось включить уведомления";
+  }
+  function syncPushSubscriptionWithBackend() {
+    var backend = pushBackendUrl();
+    if (!backend || !state.pushSub || !state.nick) return Promise.resolve();
+    var subJson = state.pushSub.toJSON ? state.pushSub.toJSON() : state.pushSub;
+    return fetch(backend + "/subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subscription: subJson, nick: state.nick })
+    }).catch(function () {});
+  }
+  async function enableNotifications() {
+    if (!pushApiSupported()) { refreshNotifUI(); return; }
+    els.notifToggle.disabled = true;
+    els.notifHint.textContent = "Запрашиваем разрешение…";
+    try {
+      var perm = await Notification.requestPermission();
+      if (perm !== "granted") {
+        refreshNotifUI();
+        toast("Уведомления не разрешены");
+        return;
+      }
+      var reg = await registerServiceWorker();
+      if (!reg) throw new Error("Service worker недоступен");
+      var backend = pushBackendUrl();
+      var sub = null;
+      try {
+        sub = await reg.pushManager.getSubscription();
+      } catch (e) {
+        sub = null;
+      }
+      if (!sub) {
+        var key = null;
+        if (backend) {
+          try {
+            var res = await fetch(backend + "/vapid-public-key");
+            if (res.ok) key = (await res.json()).key;
+          } catch (e) {
+            key = null;
+          }
+        }
+        if (key) {
+          try {
+            sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) });
+          } catch (e) {
+            sub = null;
+          }
+        }
+      }
+      state.pushSub = sub || null;
+      state.pushEnabled = true;
+      await syncPushSubscriptionWithBackend();
+      refreshNotifUI();
+      toast(state.pushSub && backend ? "Уведомления включены" : "Уведомления включены (пока приложение открыто)");
+    } catch (err) {
+      els.notifHint.textContent = describePushError(err);
+      toast("Не удалось включить уведомления");
+    } finally {
+      els.notifToggle.disabled = false;
+    }
+  }
+  async function disableNotifications() {
+    var backend = pushBackendUrl();
+    var sub = state.pushSub;
+    if (!sub && "serviceWorker" in navigator) {
+      try {
+        var reg = state.swReg || (await navigator.serviceWorker.ready);
+        sub = await reg.pushManager.getSubscription();
+      } catch (e) {
+        sub = null;
+      }
+    }
+    if (sub) {
+      if (backend) {
+        fetch(backend + "/unsubscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ endpoint: sub.endpoint })
+        }).catch(function () {});
+      }
+      try {
+        await sub.unsubscribe();
+      } catch (e) {}
+    }
+    state.pushSub = null;
+    state.pushEnabled = false;
+    refreshNotifUI();
+    toast("Уведомления отключены");
+  }
+  async function testNotification() {
+    var backend = pushBackendUrl();
+    if (backend && state.pushSub && state.nick) {
+      try {
+        var res = await fetch(backend + "/test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ nick: state.nick })
+        });
+        if (res.ok) {
+          toast("Тестовый пуш отправлен — проверьте уведомления");
+          return;
+        }
+      } catch (e) {}
+    }
+    try {
+      var reg = state.swReg || (await registerServiceWorker());
+      if (reg) {
+        await reg.showNotification("marotech", {
+          body: "Проверка уведомлений: звук работает.",
+          icon: "icon-192.png",
+          badge: "icon-192.png",
+          tag: "marotech-test-" + Date.now(),
+          data: { url: window.location.href }
+        });
+        toast("Тестовое уведомление отправлено");
+        return;
+      }
+    } catch (e) {}
+    toast("Не удалось показать уведомление");
+  }
+  function maybeNotifyLocal(msg) {
+    if (!state.pushEnabled || !state.swReg || !msg) return;
+    if (msg.nick === state.nick) return;
+    if (!document.hidden && document.hasFocus()) return;
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    var body = msg.text.length > 180 ? msg.text.slice(0, 180) + "…" : msg.text;
+    try {
+      state.swReg.showNotification(msg.nick + " · marotech", {
+        body: body,
+        icon: "icon-192.png",
+        badge: "icon-192.png",
+        tag: msg.id,
+        data: { url: roomLink(state.roomId) }
+      });
+    } catch (e) {}
   }
 
   /* ---------- Список чатов ---------- */
@@ -1835,6 +2097,7 @@
       try { data = JSON.parse(ev.data); } catch (e) { return; }
       if (data.roomId !== state.roomId || !data.message) return;
       appendMessage(data.message, true);
+      maybeNotifyLocal(data.message);
       state.typing.delete(data.message.nick);
       renderTyping();
       refreshRooms();
@@ -2056,6 +2319,15 @@
   });
   els.profClose.addEventListener("click", function () { els.profileModal.hidden = true; });
   els.profLogout.addEventListener("click", logout);
+  els.notifToggle.addEventListener("click", function () {
+    if (Notification.permission === "denied") {
+      els.notifHint.textContent = "Разрешите уведомления для этого сайта в настройках браузера и вернитесь сюда.";
+      return;
+    }
+    if (state.pushEnabled) disableNotifications();
+    else enableNotifications();
+  });
+  els.notifTest.addEventListener("click", function () { testNotification(); });
   els.profileModal.addEventListener("click", function (e) { if (e.target === els.profileModal) els.profileModal.hidden = true; });
   els.editNickBtn.addEventListener("click", openProfileModal);
   els.newRoomBtn.addEventListener("click", openNewRoomModal);
@@ -2114,6 +2386,15 @@
     }
     var sessionAccount = getSessionAccount();
     if (sessionAccount) applyAccount(sessionAccount);
+
+    registerServiceWorker().then(function (reg) {
+      if (!reg) { refreshNotifUI(); return; }
+      return reg.pushManager.getSubscription().then(function (sub) {
+        state.pushSub = sub || null;
+        state.pushEnabled = !!sub || (("Notification" in window) && Notification.permission === "granted");
+        refreshNotifUI();
+      }).catch(function () { refreshNotifUI(); });
+    });
 
     refreshRooms().then(function () {
       var wanted = roomIdFromLocation();
