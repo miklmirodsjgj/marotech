@@ -1819,9 +1819,9 @@
 
   function connectStream() {
     closeStream();
-    if (!state.roomId || !state.nick) return;
+    if (!state.roomId) return;
     els.chatStatus.textContent = "подключение…";
-    var es = new EventSource("/api/stream?room=" + encodeURIComponent(state.roomId) + "&nick=" + encodeURIComponent(state.nick));
+    var es = new EventSource("/api/stream?room=" + encodeURIComponent(state.roomId) + "&nick=" + encodeURIComponent(state.nick || "Гость"));
     state.es = es;
     es.onopen = function () {
       if (state.es === es) refreshRooms();
