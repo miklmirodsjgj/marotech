@@ -370,6 +370,61 @@
   .share-row .field { margin-bottom: 0; font-size: 13px; }
   .share-row .btn-primary { width: auto; padding: 12px 16px; white-space: nowrap; font-size: 13px; }
 
+  /* ---------- Аккаунт и профиль ---------- */
+  .auth-tabs {
+    display: flex; gap: 6px;
+    background: rgba(255,255,255,.05);
+    border: 1px solid var(--line);
+    padding: 4px; border-radius: 12px; margin-bottom: 14px;
+  }
+  .auth-tab {
+    flex: 1; border: none; background: transparent;
+    padding: 9px 10px; border-radius: 9px;
+    font-size: 13.5px; font-weight: 600; color: var(--muted);
+    transition: .15s;
+  }
+  .auth-tab.active { background: var(--grad); color: #fff; box-shadow: 0 6px 16px rgba(124,92,255,.35); }
+  .avatar-picker { display: flex; align-items: center; gap: 12px; margin: 4px 0 10px; }
+  .avatar-preview {
+    width: 64px; height: 64px; border-radius: 20px; flex: none;
+    display: grid; place-items: center;
+    font-weight: 750; font-size: 22px; color: #fff;
+    background-color: #2a3170;
+    background-size: cover; background-position: center;
+    overflow: hidden; border: 1px solid rgba(255,255,255,.14);
+  }
+  .avatar-actions { display: flex; flex-direction: column; gap: 6px; min-width: 0; align-items: flex-start; }
+  .avatar-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 8px 12px; border-radius: 10px;
+    border: 1px solid rgba(124,92,255,.45);
+    background: rgba(124,92,255,.12); color: #d6d5ff;
+    font-size: 12.5px; font-weight: 600; cursor: pointer; transition: .15s;
+  }
+  .avatar-btn:hover { background: rgba(124,92,255,.22); }
+  .avatar-remove {
+    border: 1px solid var(--line); background: transparent; color: var(--muted);
+    padding: 6px 12px; border-radius: 10px; font-size: 12px;
+  }
+  .avatar-remove:hover { color: var(--text); border-color: rgba(255,255,255,.25); }
+  .avatar-hint { font-size: 11px; color: #6f76a3; }
+  .auth-note { font-size: 11.5px; color: #6f76a3; line-height: 1.5; margin: 14px 0 0; text-align: center; }
+  .profile-login { font-size: 12.5px; color: var(--muted); margin: -6px 0 14px; word-break: break-all; }
+  .btn-ghost {
+    width: 100%; border: 1px solid var(--line); border-radius: 13px;
+    padding: 11px 14px; font-weight: 600; font-size: 13.5px;
+    background: rgba(255,255,255,.04); color: var(--text);
+    margin-top: 8px; transition: .15s;
+  }
+  .btn-ghost:hover { background: rgba(255,255,255,.09); }
+  .btn-danger {
+    width: 100%; border: 1px solid rgba(248,113,113,.35); border-radius: 13px;
+    padding: 11px 14px; font-weight: 600; font-size: 13.5px;
+    background: rgba(248,113,113,.08); color: #fca5a5;
+    margin-top: 8px; transition: .15s;
+  }
+  .btn-danger:hover { background: rgba(248,113,113,.16); }
+
   .scrim { display: none; }
 
   @media (max-width: 860px) {
@@ -463,17 +518,64 @@
   </main>
 </div>
 
-<!-- Модальное окно: имя -->
-<div class="modal-backdrop" id="nickModal" hidden>
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="nickModalTitle">
+<!-- Модальное окно: регистрация и вход -->
+<div class="modal-backdrop" id="authModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
     <div class="modal-logo" aria-hidden="true">
       <svg viewBox="0 0 64 64" fill="none"><path d="M16 22.5C16 19.5 18.5 17 21.5 17h21C45.5 17 48 19.5 48 22.5v13c0 3-2.5 5.5-5.5 5.5H32l-9 7v-7h-1.5c-3 0-5.5-2.5-5.5-5.5v-13z" fill="white"/><circle cx="24" cy="29" r="2.6" fill="#7c5cff"/><circle cx="32" cy="29" r="2.6" fill="#5b7cff"/><circle cx="40" cy="29" r="2.6" fill="#22d3ee"/></svg>
     </div>
-    <h2 id="nickModalTitle">Как вас зовут?</h2>
-    <p>Это имя увидят другие участники чатов. Его можно изменить в любой момент.</p>
-    <input class="field" id="nickInput" maxlength="30" placeholder="Например, Анна" autocomplete="nickname" aria-label="Ваше имя">
-    <div class="field-error" id="nickError"></div>
-    <button class="btn-primary" id="nickSubmit" type="button">Продолжить</button>
+    <h2 id="authTitle">Профиль marotech</h2>
+    <p id="authSub">Создайте профиль по email или номеру телефона — имя и аватар увидят участники чатов.</p>
+    <div class="auth-tabs" role="tablist">
+      <button class="auth-tab active" id="tabRegister" type="button" role="tab" aria-selected="true">Регистрация</button>
+      <button class="auth-tab" id="tabLogin" type="button" role="tab" aria-selected="false">Вход</button>
+    </div>
+
+    <div id="regFields">
+      <input class="field" id="regId" maxlength="80" placeholder="Email или телефон" autocomplete="username" aria-label="Email или телефон">
+      <input class="field" id="regNick" maxlength="30" placeholder="Имя в чате" autocomplete="nickname" aria-label="Имя в чате">
+      <div class="avatar-picker">
+        <div class="avatar-preview" id="regAvatarPreview" aria-hidden="true">?</div>
+        <div class="avatar-actions">
+          <label class="avatar-btn" for="regAvatarFile">Загрузить аватар</label>
+          <input type="file" id="regAvatarFile" accept="image/*" hidden>
+          <button class="avatar-remove" id="regAvatarClear" type="button" hidden>Убрать фото</button>
+          <span class="avatar-hint">JPG/PNG, обрежем в квадрат</span>
+        </div>
+      </div>
+      <input class="field" id="regPass" type="password" maxlength="100" placeholder="Пароль (минимум 6 символов)" autocomplete="new-password" aria-label="Пароль">
+    </div>
+
+    <div id="loginFields" hidden>
+      <input class="field" id="loginId" maxlength="80" placeholder="Email или телефон" autocomplete="username" aria-label="Email или телефон">
+      <input class="field" id="loginPass" type="password" maxlength="100" placeholder="Пароль" autocomplete="current-password" aria-label="Пароль">
+    </div>
+
+    <div class="field-error" id="authError"></div>
+    <button class="btn-primary" id="authSubmit" type="button">Создать профиль</button>
+    <p class="auth-note" id="authNote">Аккаунт хранится в этом браузере. Пароль не отправляется в сеть, а имя и аватар видны участникам чата.</p>
+  </div>
+</div>
+
+<!-- Модальное окно: профиль -->
+<div class="modal-backdrop" id="profileModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+    <h2 id="profileTitle">Мой профиль</h2>
+    <p class="profile-login" id="profLogin"></p>
+    <input class="field" id="profNick" maxlength="30" placeholder="Имя в чате" aria-label="Имя в чате">
+    <div class="avatar-picker">
+      <div class="avatar-preview" id="profAvatarPreview" aria-hidden="true">?</div>
+      <div class="avatar-actions">
+        <label class="avatar-btn" for="profAvatarFile">Загрузить аватар</label>
+        <input type="file" id="profAvatarFile" accept="image/*" hidden>
+        <button class="avatar-remove" id="profAvatarClear" type="button" hidden>Убрать фото</button>
+        <span class="avatar-hint">JPG/PNG, обрежем в квадрат</span>
+      </div>
+    </div>
+    <div class="field-error" id="profError"></div>
+    <button class="btn-primary" id="profSave" type="button">Сохранить</button>
+    <button class="btn-ghost" id="profClose" type="button">Закрыть</button>
+    <button class="btn-danger" id="profLogout" type="button">Выйти из аккаунта</button>
   </div>
 </div>
 
@@ -515,7 +617,7 @@
   var MAX_TEXT = 1500;
   var HIST_LIMIT = 60;
 
-  var store = { rooms: [], lastByRoom: {}, recent: {}, hist: {}, seen: {}, streams: [] };
+  var store = { rooms: [], lastByRoom: {}, recent: {}, hist: {}, seen: {}, streams: [], avatars: {} };
   var enc = new TextEncoder();
   var dec = new TextDecoder();
 
@@ -972,6 +1074,59 @@
     }
   };
   window.EventSource = FakeEventSource;
+
+  /* ---------- Профили участников: аватары в retained-топиках ---------- */
+  var profilesEntry = null;
+  var profileReadyCbs = [];
+  var profileListener = null;
+
+  function notifyProfile(nick, avatar) {
+    if (profileListener) {
+      try { profileListener(nick, avatar); } catch (e) {}
+    }
+  }
+  function safeAvatar(value) {
+    return typeof value === "string" && value.indexOf("data:image/") === 0 && value.length < 60000 ? value : "";
+  }
+  window.MarotechProfiles = {
+    subscribe: function (cb) {
+      profileListener = cb;
+      if (profilesEntry) return;
+      profilesEntry = new MqttConnection(
+        [PREFIX + "profiles/+"],
+        function (topicName, payload) {
+          if (topicName.indexOf(PREFIX + "profiles/") !== 0) return;
+          var data;
+          try { data = JSON.parse(payload); } catch (e) { return; }
+          if (!data || typeof data.nick !== "string") return;
+          var nick = cleanText(data.nick, 30);
+          if (!nick) return;
+          store.avatars[nick] = safeAvatar(data.avatar);
+          notifyProfile(nick, store.avatars[nick]);
+        },
+        function () {
+          Object.keys(store.avatars).forEach(function (nick) { notifyProfile(nick, store.avatars[nick]); });
+          while (profileReadyCbs.length) {
+            try { profileReadyCbs.shift()(); } catch (e) {}
+          }
+        },
+        function () {}
+      );
+    },
+    onReady: function (cb) {
+      if (profilesEntry && profilesEntry.ready) cb();
+      else profileReadyCbs.push(cb);
+    },
+    publish: function (nick, avatar) {
+      if (!profilesEntry || !nick) return;
+      var name = cleanText(nick, 30);
+      if (!name) return;
+      var av = safeAvatar(avatar);
+      store.avatars[name] = av;
+      profilesEntry.publish(PREFIX + "profiles/" + encodeURIComponent(name), JSON.stringify({ nick: name, avatar: av }), true);
+    },
+    get: function (nick) { return store.avatars[nick] || ""; }
+  };
 })();
 </script>
 
@@ -981,6 +1136,7 @@
 
   var state = {
     nick: "",
+    account: null,
     rooms: [],
     roomId: "",
     messages: [],
@@ -1013,10 +1169,34 @@
     composerForm: $("composerForm"),
     messageInput: $("messageInput"),
     sendBtn: $("sendBtn"),
-    nickModal: $("nickModal"),
-    nickInput: $("nickInput"),
-    nickError: $("nickError"),
-    nickSubmit: $("nickSubmit"),
+    authModal: $("authModal"),
+    authTitle: $("authTitle"),
+    authSub: $("authSub"),
+    tabRegister: $("tabRegister"),
+    tabLogin: $("tabLogin"),
+    regFields: $("regFields"),
+    loginFields: $("loginFields"),
+    regId: $("regId"),
+    regNick: $("regNick"),
+    regPass: $("regPass"),
+    regAvatarFile: $("regAvatarFile"),
+    regAvatarPreview: $("regAvatarPreview"),
+    regAvatarClear: $("regAvatarClear"),
+    loginId: $("loginId"),
+    loginPass: $("loginPass"),
+    authError: $("authError"),
+    authSubmit: $("authSubmit"),
+    authNote: $("authNote"),
+    profileModal: $("profileModal"),
+    profLogin: $("profLogin"),
+    profNick: $("profNick"),
+    profAvatarFile: $("profAvatarFile"),
+    profAvatarPreview: $("profAvatarPreview"),
+    profAvatarClear: $("profAvatarClear"),
+    profError: $("profError"),
+    profSave: $("profSave"),
+    profClose: $("profClose"),
+    profLogout: $("profLogout"),
     newRoomModal: $("newRoomModal"),
     roomNameInput: $("roomNameInput"),
     roomError: $("roomError"),
@@ -1098,32 +1278,323 @@
     });
   }
 
-  /* ---------- Профиль ---------- */
-  function applyNick(nick) {
-    state.nick = nick;
-    els.profileName.textContent = nick;
-    els.profileAvatar.textContent = initials(nick);
-    els.profileAvatar.style.background = avatarGradient(nick);
-    els.profileAvatar.style.display = "grid";
-    els.profileAvatar.style.placeItems = "center";
+  /* ---------- Аккаунты: регистрация по email/телефону, сессия, профиль ---------- */
+  var ACCOUNTS_KEY = "marotech:accounts";
+  var SESSION_KEY = "marotech:session";
+  var authMode = "register";
+  var pendingRegAvatar = "";
+  var pendingProfAvatar = "";
+
+  function cleanClientText(value, max) {
+    return String(value == null ? "" : value)
+      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, max);
   }
-  function openNickModal() {
-    els.nickInput.value = state.nick || "";
-    els.nickError.textContent = "";
-    els.nickModal.hidden = false;
-    setTimeout(function () { els.nickInput.focus(); els.nickInput.select(); }, 30);
+  function loadAccounts() {
+    try {
+      var raw = JSON.parse(window.localStorage.getItem(ACCOUNTS_KEY) || "{}");
+      return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    } catch (e) { return {}; }
   }
-  function submitNick() {
-    var nick = els.nickInput.value.replace(/\s+/g, " ").trim().slice(0, 30);
-    if (nick.length < 2) {
-      els.nickError.textContent = "Введите имя (минимум 2 символа)";
-      els.nickInput.focus();
+  function saveAccounts(accounts) {
+    try { window.localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts)); } catch (e) {}
+  }
+  function normalizeLogin(raw) {
+    var value = String(raw || "").trim();
+    if (!value) return { error: "Укажите email или номер телефона" };
+    if (value.indexOf("@") >= 0) {
+      var email = value.toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { error: "Похоже, в email опечатка" };
+      return { key: "email:" + email, kind: "email", display: email };
+    }
+    var digits = value.replace(/[^\d+]/g, "");
+    if (digits[0] === "8" && digits.length === 11) digits = "+7" + digits.slice(1);
+    else if (digits[0] === "7" && digits.length === 11) digits = "+" + digits;
+    else if (digits[0] !== "+" && digits.length === 10) digits = "+7" + digits;
+    if (!/^\+?\d{10,15}$/.test(digits)) return { error: "Укажите корректный email или телефон (например, +7 999 123-45-67)" };
+    return { key: "phone:" + digits, kind: "phone", display: digits };
+  }
+  function bytesToHex(buffer) {
+    var bytes = new Uint8Array(buffer), out = "";
+    for (var i = 0; i < bytes.length; i++) out += ("0" + bytes[i].toString(16)).slice(-2);
+    return out;
+  }
+  function hexToBytes(hex) {
+    var out = new Uint8Array(hex.length / 2);
+    for (var i = 0; i < out.length; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16);
+    return out;
+  }
+  function randomSalt() {
+    var bytes = new Uint8Array(16);
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+    else for (var i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    return bytesToHex(bytes.buffer);
+  }
+  function fallbackHash(text) {
+    var h1 = 0x811c9dc5, h2 = 0x9e3779b9, i;
+    for (var round = 0; round < 4000; round++) {
+      for (i = 0; i < text.length; i++) {
+        h1 = Math.imul(h1 ^ text.charCodeAt(i), 16777619) >>> 0;
+        h2 = Math.imul(h2 + text.charCodeAt(i), 2246822519) >>> 0;
+      }
+    }
+    return ("00000000" + h1.toString(16)).slice(-8) + ("00000000" + h2.toString(16)).slice(-8);
+  }
+  function hashPassword(password, saltHex) {
+    if (window.crypto && crypto.subtle && crypto.subtle.importKey) {
+      return crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]).then(function (key) {
+        return crypto.subtle.deriveBits({ name: "PBKDF2", salt: hexToBytes(saltHex), iterations: 120000, hash: "SHA-256" }, key, 256);
+      }).then(bytesToHex);
+    }
+    return Promise.resolve(fallbackHash(password + ":" + saltHex));
+  }
+
+  function paintAvatar(el, nick, avatar) {
+    if (!el) return;
+    var av = typeof avatar === "string" ? avatar : "";
+    if (!av && nick && window.MarotechProfiles) av = window.MarotechProfiles.get(nick) || "";
+    if (!av && state.account && state.account.nick === nick) av = state.account.avatar || "";
+    if (av) {
+      el.textContent = "";
+      el.style.background = "#2a3170";
+      el.style.backgroundImage = 'url("' + av + '")';
+      el.style.backgroundSize = "cover";
+      el.style.backgroundPosition = "center";
+      el.style.backgroundRepeat = "no-repeat";
+    } else {
+      el.textContent = initials(nick || "?");
+      el.style.backgroundImage = "";
+      el.style.background = avatarGradient(nick || "?");
+    }
+    el.style.display = "grid";
+    el.style.placeItems = "center";
+  }
+
+  function readAvatarFile(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file) { reject(new Error("Файл не выбран")); return; }
+      if (!/^image\//.test(file.type || "")) { reject(new Error("Выберите изображение (JPG или PNG)")); return; }
+      if (file.size > 12 * 1024 * 1024) { reject(new Error("Файл больше 12 МБ")); return; }
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error("Не удалось прочитать файл")); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = function () { reject(new Error("Не удалось открыть изображение")); };
+        img.onload = function () {
+          try {
+            function render(size, quality) {
+              var canvas = document.createElement("canvas");
+              canvas.width = size;
+              canvas.height = size;
+              var ctx = canvas.getContext("2d");
+              var side = Math.min(img.width, img.height);
+              var sx = (img.width - side) / 2;
+              var sy = (img.height - side) / 2;
+              ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+              return canvas.toDataURL("image/jpeg", quality);
+            }
+            var out = render(96, 0.78);
+            if (out.length > 9000) out = render(72, 0.7);
+            if (out.length > 14000) out = render(56, 0.62);
+            resolve(out);
+          } catch (e) {
+            reject(new Error("Не удалось обработать изображение"));
+          }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function publishOwnProfile() {
+    if (!state.account || !window.MarotechProfiles) return;
+    var account = state.account;
+    window.MarotechProfiles.onReady(function () {
+      if (state.account && state.account.key === account.key) {
+        window.MarotechProfiles.publish(state.account.nick, state.account.avatar || "");
+      }
+    });
+  }
+
+  function applyAccount(account) {
+    state.account = account;
+    state.nick = account.nick;
+    els.profileName.textContent = account.nick;
+    paintAvatar(els.profileAvatar, account.nick, account.avatar || "");
+    publishOwnProfile();
+    renderMessages();
+    updateSendState();
+    renderHeader();
+  }
+
+  function getSessionAccount() {
+    var key = safeStorageGet(SESSION_KEY);
+    if (!key) return null;
+    var accounts = loadAccounts();
+    return accounts[key] || null;
+  }
+
+  /* ---------- Окно регистрации / входа ---------- */
+  function setAuthMode(mode) {
+    authMode = mode === "login" ? "login" : "register";
+    var isReg = authMode === "register";
+    els.tabRegister.classList.toggle("active", isReg);
+    els.tabLogin.classList.toggle("active", !isReg);
+    els.tabRegister.setAttribute("aria-selected", String(isReg));
+    els.tabLogin.setAttribute("aria-selected", String(!isReg));
+    els.regFields.hidden = !isReg;
+    els.loginFields.hidden = isReg;
+    els.authSubmit.textContent = isReg ? "Создать профиль" : "Войти";
+    els.authTitle.textContent = isReg ? "Регистрация в marotech" : "Вход в marotech";
+    els.authSub.textContent = isReg
+      ? "Создайте профиль по email или номеру телефона — имя и аватар увидят участники чатов."
+      : "Войдите по email или номеру телефона, указанным при регистрации.";
+    els.authError.textContent = "";
+  }
+  function openAuthModal(mode) {
+    setAuthMode(mode || "register");
+    els.authModal.hidden = false;
+    setTimeout(function () {
+      var target = authMode === "register" ? els.regId : els.loginId;
+      if (target) target.focus();
+    }, 30);
+  }
+  function paintRegPreview() {
+    paintAvatar(els.regAvatarPreview, cleanClientText(els.regNick.value, 30) || "?", pendingRegAvatar);
+    els.regAvatarClear.hidden = !pendingRegAvatar;
+  }
+
+  function submitAuth() {
+    els.authError.textContent = "";
+    if (authMode === "register") {
+      var id = normalizeLogin(els.regId.value);
+      if (id.error) { els.authError.textContent = id.error; els.regId.focus(); return; }
+      var nick = cleanClientText(els.regNick.value, 30);
+      if (nick.length < 2) { els.authError.textContent = "Введите имя в чате (минимум 2 символа)"; els.regNick.focus(); return; }
+      var pass = els.regPass.value || "";
+      if (pass.length < 6) { els.authError.textContent = "Пароль должен быть не короче 6 символов"; els.regPass.focus(); return; }
+      var accounts = loadAccounts();
+      if (accounts[id.key]) {
+        els.authError.textContent = "Этот " + (id.kind === "email" ? "email" : "телефон") + " уже зарегистрирован — перейдите во вкладку «Вход»";
+        return;
+      }
+      els.authSubmit.disabled = true;
+      var salt = randomSalt();
+      var avatar = pendingRegAvatar;
+      hashPassword(pass, salt).then(function (hash) {
+        var accountsNow = loadAccounts();
+        if (accountsNow[id.key]) throw new Error("Этот аккаунт уже зарегистрирован");
+        var account = {
+          key: id.key, login: id.display, kind: id.kind, nick: nick,
+          salt: salt, hash: hash, avatar: avatar || "", createdAt: Date.now()
+        };
+        accountsNow[id.key] = account;
+        saveAccounts(accountsNow);
+        safeStorageSet(SESSION_KEY, id.key);
+        els.authSubmit.disabled = false;
+        els.authModal.hidden = true;
+        pendingRegAvatar = "";
+        els.regPass.value = "";
+        els.regId.value = "";
+        els.regNick.value = "";
+        paintRegPreview();
+        applyAccount(account);
+        connectStream();
+        els.messageInput.focus();
+        toast("Профиль создан: " + account.nick);
+      }).catch(function (err) {
+        els.authSubmit.disabled = false;
+        els.authError.textContent = (err && err.message) || "Не удалось создать профиль";
+      });
       return;
     }
-    safeStorageSet("marotech:nick", nick);
-    applyNick(nick);
-    els.nickModal.hidden = true;
+
+    var lid = normalizeLogin(els.loginId.value);
+    if (lid.error) { els.authError.textContent = lid.error; els.loginId.focus(); return; }
+    var lpass = els.loginPass.value || "";
+    if (!lpass) { els.authError.textContent = "Введите пароль"; els.loginPass.focus(); return; }
+    var accs = loadAccounts();
+    var account = accs[lid.key];
+    if (!account) {
+      els.authError.textContent = "Аккаунт не найден в этом браузере — зарегистрируйтесь";
+      return;
+    }
+    els.authSubmit.disabled = true;
+    hashPassword(lpass, account.salt).then(function (hash) {
+      els.authSubmit.disabled = false;
+      if (hash !== account.hash) {
+        els.authError.textContent = "Неверный пароль";
+        els.loginPass.focus();
+        return;
+      }
+      safeStorageSet(SESSION_KEY, account.key);
+      els.authModal.hidden = true;
+      els.loginPass.value = "";
+      els.loginId.value = "";
+      applyAccount(account);
+      connectStream();
+      els.messageInput.focus();
+      toast("С возвращением, " + account.nick + "!");
+    }).catch(function () {
+      els.authSubmit.disabled = false;
+      els.authError.textContent = "Не удалось проверить пароль";
+    });
+  }
+
+  /* ---------- Окно профиля ---------- */
+  function paintProfPreview() {
+    paintAvatar(els.profAvatarPreview, cleanClientText(els.profNick.value, 30) || "?", pendingProfAvatar);
+    els.profAvatarClear.hidden = !pendingProfAvatar;
+  }
+  function openProfileModal() {
+    if (!state.account) { openAuthModal("login"); return; }
+    pendingProfAvatar = state.account.avatar || "";
+    els.profLogin.textContent = "Вход: " + state.account.login;
+    els.profNick.value = state.account.nick;
+    els.profError.textContent = "";
+    paintProfPreview();
+    els.profileModal.hidden = false;
+    setTimeout(function () { els.profNick.focus(); }, 30);
+  }
+  function saveProfile() {
+    if (!state.account) return;
+    els.profError.textContent = "";
+    var nick = cleanClientText(els.profNick.value, 30);
+    if (nick.length < 2) { els.profError.textContent = "Введите имя в чате (минимум 2 символа)"; els.profNick.focus(); return; }
+    var accounts = loadAccounts();
+    var account = accounts[state.account.key];
+    if (!account) { els.profError.textContent = "Аккаунт не найден"; return; }
+    var oldNick = account.nick;
+    account.nick = nick;
+    account.avatar = pendingProfAvatar || "";
+    accounts[account.key] = account;
+    saveAccounts(accounts);
+    els.profileModal.hidden = true;
+    if (window.MarotechProfiles && oldNick && oldNick !== nick) {
+      window.MarotechProfiles.publish(oldNick, "");
+    }
+    applyAccount(account);
+    window.MarotechProfiles && window.MarotechProfiles.publish(account.nick, account.avatar);
     if (state.roomId) connectStream();
+    toast("Профиль сохранён");
+  }
+  function logout() {
+    try { window.localStorage.removeItem(SESSION_KEY); } catch (e) {}
+    closeStream();
+    state.account = null;
+    state.nick = "";
+    els.profileModal.hidden = true;
+    els.profileName.textContent = "Гость";
+    els.profileAvatar.textContent = "?";
+    els.profileAvatar.style.backgroundImage = "";
+    els.profileAvatar.style.background = "linear-gradient(135deg,#4b5175,#2c3154)";
+    renderMessages();
+    updateSendState();
+    renderHeader();
+    openAuthModal("login");
   }
 
   /* ---------- Список чатов ---------- */
@@ -1265,10 +1736,7 @@
 
       var avatar = document.createElement("div");
       avatar.className = "msg-avatar" + (grouped ? " hidden" : "");
-      if (!own) {
-        avatar.textContent = initials(msg.nick);
-        avatar.style.background = avatarGradient(msg.nick);
-      }
+      paintAvatar(avatar, msg.nick, "");
 
       var body = document.createElement("div");
       body.className = "msg-body";
@@ -1539,11 +2007,57 @@
   }
 
   /* ---------- События ---------- */
-  els.nickSubmit.addEventListener("click", submitNick);
-  els.nickInput.addEventListener("keydown", function (e) {
-    if (e.key === "Enter") { e.preventDefault(); submitNick(); }
+  els.tabRegister.addEventListener("click", function () { setAuthMode("register"); });
+  els.tabLogin.addEventListener("click", function () { setAuthMode("login"); });
+  els.authSubmit.addEventListener("click", submitAuth);
+  els.regPass.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); submitAuth(); }
   });
-  els.editNickBtn.addEventListener("click", openNickModal);
+  els.loginPass.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); submitAuth(); }
+  });
+  els.regNick.addEventListener("input", paintRegPreview);
+  els.profNick.addEventListener("input", paintProfPreview);
+  els.regAvatarFile.addEventListener("change", function () {
+    var file = els.regAvatarFile.files && els.regAvatarFile.files[0];
+    if (!file) return;
+    els.authError.textContent = "";
+    readAvatarFile(file).then(function (dataUrl) {
+      pendingRegAvatar = dataUrl;
+      paintRegPreview();
+    }).catch(function (err) {
+      els.authError.textContent = err.message || "Не удалось загрузить аватар";
+    });
+    els.regAvatarFile.value = "";
+  });
+  els.regAvatarClear.addEventListener("click", function () {
+    pendingRegAvatar = "";
+    paintRegPreview();
+  });
+  els.profAvatarFile.addEventListener("change", function () {
+    var file = els.profAvatarFile.files && els.profAvatarFile.files[0];
+    if (!file) return;
+    els.profError.textContent = "";
+    readAvatarFile(file).then(function (dataUrl) {
+      pendingProfAvatar = dataUrl;
+      paintProfPreview();
+    }).catch(function (err) {
+      els.profError.textContent = err.message || "Не удалось загрузить аватар";
+    });
+    els.profAvatarFile.value = "";
+  });
+  els.profAvatarClear.addEventListener("click", function () {
+    pendingProfAvatar = "";
+    paintProfPreview();
+  });
+  els.profSave.addEventListener("click", saveProfile);
+  els.profNick.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); saveProfile(); }
+  });
+  els.profClose.addEventListener("click", function () { els.profileModal.hidden = true; });
+  els.profLogout.addEventListener("click", logout);
+  els.profileModal.addEventListener("click", function (e) { if (e.target === els.profileModal) els.profileModal.hidden = true; });
+  els.editNickBtn.addEventListener("click", openProfileModal);
   els.newRoomBtn.addEventListener("click", openNewRoomModal);
   els.roomSubmit.addEventListener("click", submitNewRoom);
   els.roomNameInput.addEventListener("keydown", function (e) {
@@ -1589,8 +2103,17 @@
 
   /* ---------- Запуск ---------- */
   function boot() {
-    var savedNick = safeStorageGet("marotech:nick");
-    if (savedNick) applyNick(savedNick);
+    if (window.MarotechProfiles) {
+      window.MarotechProfiles.subscribe(function (nick, avatar) {
+        if (!nick) return;
+        if (state.account && state.account.nick === nick) {
+          paintAvatar(els.profileAvatar, nick, (state.account.avatar || "") || avatar || "");
+        }
+        renderMessages();
+      });
+    }
+    var sessionAccount = getSessionAccount();
+    if (sessionAccount) applyAccount(sessionAccount);
 
     refreshRooms().then(function () {
       var wanted = roomIdFromLocation();
@@ -1607,7 +2130,7 @@
         switchRoom(initial, false);
         setRoomInUrl(initial);
       }
-      if (!state.nick) openNickModal();
+      if (!state.account) openAuthModal("register");
       else els.messageInput.focus();
     });
 
