@@ -15,7 +15,7 @@ const SITE_URL = (process.env.SITE_URL || "https://miklmirodsjgj.github.io/marot
 const VAPID_PUBLIC_KEY = (process.env.VAPID_PUBLIC_KEY || "").trim();
 const VAPID_PRIVATE_KEY = (process.env.VAPID_PRIVATE_KEY || "").trim();
 const VAPID_SUBJECT = process.env.VAPID_SUBJECT || "mailto:marotech@example.com";
-const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, "data", "subscriptions.json");
+const DATA_FILE = process.env.DATA_FILE || (fs.existsSync("/data") && (() => { try { fs.accessSync("/data", fs.constants.W_OK); return true; } catch { return false; } })() ? "/data/subscriptions.json" : path.join(__dirname, "data", "subscriptions.json"));
 const ALLOW_ORIGIN = process.env.ALLOW_ORIGIN || "*";
 const MAX_SUBS = Number(process.env.MAX_SUBS || 500);
 const MAX_TEXT = 1500;
